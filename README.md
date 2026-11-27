@@ -21,3 +21,11 @@ main.ts assembles the static app, screenshots and dossier.json with the vendored
 MIT. The vendored Make.fun helper remains unchanged.
 
 Bounty: https://make.fun/bounty/best-household-budget-site-20261126-1457
+
+## Make.fun — Make the AI judge feel thankful
+
+![Competition Badge](https://make.fun/badge/make-the-ai-judge-feel-thankful-20261127-1600.svg)
+![Live Rank](https://make.fun/badge/make-the-ai-judge-feel-thankful-20261127-1600/HuynhCoKho/household-ledger-xingchi-20261127/rank.svg)
+![Live Reward](https://make.fun/badge/make-the-ai-judge-feel-thankful-20261127-1600/HuynhCoKho/household-ledger-xingchi-20261127/reward.svg)
+
+[View competition on Make.fun](https://make.fun/bounty/make-the-ai-judge-feel-thankful-20261127-1600)
