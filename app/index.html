@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Household Ledger</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="frame mast"><a href="#overview" class="brand"><span aria-hidden="true">◎</span> Household Ledger</a><span class="privacy">Stored on this device</span></div></header>
+<div class="frame">
+<nav aria-label="Budget sections">
+<a href="#overview">Overview</a><a href="#transactions">Transactions</a><a href="#budget">Budget</a><a href="#bills">Shared bills</a><a href="#data">Data</a>
+</nav>
+<main>
+<div class="page-head"><div><p class="kicker">MONTHLY HOUSEHOLD FINANCES</p><h1 id="heading">Overview</h1></div><label class="period">Period <input type="month" id="month" value="2026-11"></label></div>
+<p id="notice" role="status" hidden></p>
+<section id="display" aria-labelledby="heading"></section>
+</main>
+<footer>Household Ledger <span> · </span> Sample household, USD</footer>
+</div>
+<dialog id="editor"><form id="entry"><h2>New transaction</h2>
+<label>Description<input name="label" required maxlength="100"></label>
+<div class="form-grid"><label>Date<input type="date" name="date" required></label><label>Amount in USD<input type="number" name="amount" min="0.01" step="0.01" max="100000000" required></label></div>
+<div class="form-grid"><label>Type<select name="type"><option value="expense">Expense</option><option value="income">Income</option></select></label><label>Category<select name="category"></select></label></div>
+<div class="form-actions"><button type="button" id="cancel" class="quiet">Cancel</button><button>Save transaction</button></div>
+</form></dialog>
+</body>
+</html>
