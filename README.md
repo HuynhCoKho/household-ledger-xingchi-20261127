@@ -14,6 +14,14 @@ Open app/index.html directly in Chrome or Edge. The app uses local browser stora
 
 Run node --check app/app.js and then node main.ts.
 
+Run `node --test tests/ledger.test.mjs` for the storage and backup regression tests.
+
+Stored data and imported backups use the same validation rules, including real
+calendar dates and consistent transaction/shared-bill IDs. If saved data cannot
+be loaded, the app shows temporary sample data and keeps the original stored
+copy. Temporary changes can be exported from Data. Saving resumes only after a
+confirmed backup import or Restore sample data action.
+
 main.ts assembles the static app, screenshots and dossier.json with the vendored Make.fun helper. check_browser.py exercises the app offline with Chrome and Playwright when those tools are installed.
 
 ## License

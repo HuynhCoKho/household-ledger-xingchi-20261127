@@ -24,6 +24,7 @@ const fixtures = {
 let data = structuredClone(fixtures);
 let editing;
 let storageFailed = false;
+let recoveryRequired = false;
 function announce(message) {
   const notice = locate("notice");
   notice.hidden = false;
@@ -31,12 +32,26 @@ function announce(message) {
 }
 try {
   const saved = localStorage.getItem(key);
-  if (saved) data = JSON.parse(saved);
+  if (saved !== null) {
+    try {
+      const restored = JSON.parse(saved);
+      if (!validBackup(restored)) throw new Error("Invalid stored ledger");
+      data = restored;
+    } catch {
+      recoveryRequired = true;
+      announce("The stored ledger could not be loaded. Sample data is shown temporarily; your stored data has been kept. Import a backup or restore sample data to replace it.");
+    }
+  }
 } catch {
   storageFailed = true;
   announce("Browser storage is unavailable. You can export your work from the Data tab.");
 }
 function save(message) {
+  if (recoveryRequired) {
+    announce(message + " Changes are temporary; your stored data has been kept. Import a backup or restore sample data to enable saving.");
+    render();
+    return;
+  }
   try {
     localStorage.setItem(key, JSON.stringify(data));
     storageFailed = false;
@@ -213,6 +228,7 @@ display.addEventListener("click", (event) => {
   }
   if ("reset" in action && confirm("Replace this ledger with its sample data?")) {
     data = structuredClone(fixtures);
+    recoveryRequired = false;
     save("Sample data restored.");
   }
 });
@@ -244,18 +260,26 @@ function filterTransactions() {
 }
 function validBackup(value) {
   const amount = (n, minimum) => Number.isSafeInteger(n) && n >= minimum && n <= 10_000_000_000;
-  const date = (s) => typeof s === "string" && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s);
+  const date = (s) => {
+    if (typeof s !== "string" || !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(s)) return false;
+    const [year, month, day] = s.split("-").map(Number);
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    return year > 0 && day <= days[month - 1];
+  };
   const row = (x) => x && typeof x.id === "string" && /^[a-z0-9-]{1,70}$/i.test(x.id)
     && typeof x.label === "string" && x.label.trim().length && x.label.length <= 100 && date(x.date) && amount(x.amount, 1);
   if (!value || !Array.isArray(value.entries) || !Array.isArray(value.bills) || !value.limits
     || typeof value.limits !== "object" || Array.isArray(value.limits)) return false;
   return value.entries.every((x) => row(x) && (x.type === "income" && x.category === "Income"
     || x.type === "expense" && categories.includes(x.category)))
-    && value.bills.every((x) => row(x) && ["Alex", "Morgan"].includes(x.payer)
-      && categories.includes(x.category) && typeof x.paid === "boolean" && typeof x.settled === "boolean"
-      && (!x.settled || x.paid)
-      && value.entries.some((entry) => entry.id === x.id && entry.type === "expense" && entry.amount === x.amount
-        && entry.date === x.date && entry.category === x.category) === x.paid)
+    && value.bills.every((x) => {
+      if (!row(x) || !["Alex", "Morgan"].includes(x.payer) || !categories.includes(x.category)
+        || typeof x.paid !== "boolean" || typeof x.settled !== "boolean" || (x.settled && !x.paid)) return false;
+      const entry = value.entries.find((item) => item.id === x.id);
+      return x.paid ? Boolean(entry && entry.type === "expense" && entry.amount === x.amount
+        && entry.date === x.date && entry.category === x.category) : !entry;
+    })
     && [value.entries, value.bills].every((rows) => new Set(rows.map((x) => x.id)).size === rows.length)
     && Object.entries(value.limits).every(([period, caps]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(period)
       && caps && !Array.isArray(caps) && typeof caps === "object"
@@ -273,6 +297,7 @@ display.addEventListener("change", async (event) => {
     if (!validBackup(parsed)) throw new Error("Invalid backup");
     if (confirm("Replace the current ledger with this backup?")) {
       data = parsed;
+      recoveryRequired = false;
       save("Backup imported.");
     }
   } catch {

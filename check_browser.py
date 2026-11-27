@@ -1,5 +1,6 @@
 """Check real behavior in Chromium using only files on disk."""
 from pathlib import Path
+import json
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -96,5 +97,56 @@ with sync_playwright() as playwright:
         assert page.locator("html").evaluate("(node) => node.scrollWidth") <= 320, section
     assert not errors and all(url.startswith("file:") for url in traffic)
     context.close()
+    for stored in ("null", "{}", "{"):
+        context = browser.new_context(viewport={"width": 390, "height": 844}, offline=True)
+        context.add_init_script(
+            "localStorage.setItem('household-ledger-v1', " + json.dumps(stored) + ");"
+        )
+        page = context.new_page()
+        page_errors = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
+        page.goto(ENTRY)
+        expect(page.get_by_text("$4,044.50", exact=True)).to_be_visible()
+        expect(page.get_by_role("status")).to_contain_text("stored data has been kept")
+        page.get_by_role("button", name="Add transaction").click()
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_label("Description").fill("Temporary recovery expense")
+        dialog.get_by_label("Amount in USD").fill("1.00")
+        dialog.get_by_role("button", name="Save transaction").click()
+        expect(page.get_by_role("status")).to_contain_text("Changes are temporary")
+        assert page.evaluate("localStorage.getItem('household-ledger-v1')") == stored
+        navigate(page, "Data")
+        page.once("dialog", lambda dialog: dialog.accept())
+        empty_backup = {"entries": [], "bills": [], "limits": {}}
+        page.get_by_label("Import a JSON backup").set_input_files({
+            "name": "recovered.json", "mimeType": "application/json",
+            "buffer": json.dumps(empty_backup).encode(),
+        })
+        expect(page.get_by_role("status")).to_contain_text("Backup imported")
+        assert json.loads(page.evaluate("localStorage.getItem('household-ledger-v1')")) == empty_backup
+        assert not page_errors, page_errors
+        context.close()
+
+    context, page, traffic, errors = open_ledger(browser, 1280, 930)
+    navigate(page, "Data")
+    income = {"id": "income", "label": "Example salary", "date": "2026-11-02",
+              "type": "income", "category": "Income", "amount": 10000}
+    invalid_date = {"entries": [{**income, "date": "2026-02-31"}], "bills": [], "limits": {}}
+    duplicate_id = {"entries": [income], "limits": {}, "bills": [{
+        "id": "income", "label": "Example broadband", "date": "2026-11-03", "amount": 1000,
+        "payer": "Alex", "category": "Utilities", "paid": False, "settled": False,
+    }]}
+    for name, backup in (("bad-date", invalid_date), ("duplicate-id", duplicate_id)):
+        page.get_by_label("Import a JSON backup").set_input_files({
+            "name": name + ".json", "mimeType": "application/json",
+            "buffer": json.dumps(backup).encode(),
+        })
+        expect(page.get_by_role("status")).to_contain_text("current ledger was kept")
+        assert page.evaluate("localStorage.getItem('household-ledger-v1')") is None
+    navigate(page, "Overview")
+    expect(page.get_by_text("$4,044.50", exact=True)).to_be_visible()
+    assert not errors and all(url.startswith("file:") for url in traffic)
+    context.close()
     browser.close()
 print("PASS: offline desktop/mobile, add/edit/delete, filters, reload persistence, limits, shared bills, backup, four screenshots.")
+print("PASS: corrupt storage recovery preserves original data; confirmed import recovers saving; invalid dates and colliding IDs are rejected.")
